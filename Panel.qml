@@ -76,12 +76,14 @@ Panel {
 
     MeshBackdrop {
       anchors.fill: parent
-      anchors.margins: -card.padding + card.frame
+      // One hair inside the frame: a rounded theme shows its own corner
+      // instead of the surface squaring it off, and a square theme shows
+      // nothing at all.
+      anchors.margins: -card.padding + card.frame + Math.max(1, Style.space(1))
       source: root.artUrl
       accent: root.liveAccent
       chroma: root.liveChroma
       flowing: root.playing
-      radius: Math.max(2, Style.cornerRadius - card.frame)
       z: -1
     }
 

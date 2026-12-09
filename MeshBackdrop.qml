@@ -15,7 +15,6 @@ Item {
   property color accent: "#8a8a8a"
   property real chroma: 0.4
   property bool flowing: true
-  property real radius: 0
 
   // hush's full-screen tuning: the busier the cover, the heavier the scrim
   // over it (blackScrim = clamp(0.28 + chroma·0.36, 0.28, 0.62)).
@@ -32,110 +31,98 @@ Item {
     onTriggered: root.clock += interval / 1000.0
   }
 
-  // Where the card's corner cuts the surface off.
-  layer.enabled: root.radius > 0
-  layer.effect: MultiEffect {
-    maskEnabled: true
-    maskSource: cornerMask
-    maskThresholdMin: 0.5
-    maskSpreadAtMin: 0.05
-  }
+  clip: true
 
-  Rectangle {
-    id: cornerMask
-    anchors.fill: parent
-    radius: root.radius
-    color: "black"
-    visible: false
+  // Two copies of the sleeve at thumbnail size, so a track change is a
+  // cross-fade on the surface as well as on the artwork.
+  //
+  // They are layered items rather than ShaderEffectSources: a source with
+  // live:false never picked up an image that arrived after it was created in
+  // this popup, and the surface stayed whiteScrim-over-black. A layered item
+  // at 24×24 is the same cheap blur — it is what linear filtering up to the
+  // card size turns a photograph into — and it renders with the scene.
+  Item {
+    id: tinyA
+    width: 24
+    height: 24
+    x: 0
+    y: 0
     layer.enabled: true
+    layer.smooth: true
+
+    Image {
+      id: artA
+      anchors.fill: parent
+      fillMode: Image.PreserveAspectCrop
+      asynchronous: true
+      cache: false
+      smooth: true
+      onStatusChanged: stack.settle()
+    }
   }
 
-  Rectangle {
-    anchors.fill: parent
-    radius: root.radius
-    color: root.accent
-  }
+  Item {
+    id: tinyB
+    width: 24
+    height: 24
+    x: 0
+    y: 0
+    layer.enabled: true
+    layer.smooth: true
 
-  // Two copies of the sleeve, so a track change is a cross-fade on the
-  // surface as well as on the artwork: the incoming one decodes behind the
-  // one on screen and takes over over half a second.
-  Image {
-    id: artA
-    anchors.fill: parent
-    fillMode: Image.PreserveAspectCrop
-    asynchronous: true
-    cache: false
-    smooth: true
-    sourceSize.width: 384
-    sourceSize.height: 384
-    visible: false
-    onStatusChanged: stack.settle()
-  }
-
-  Image {
-    id: artB
-    anchors.fill: parent
-    fillMode: Image.PreserveAspectCrop
-    asynchronous: true
-    cache: false
-    smooth: true
-    sourceSize.width: 384
-    sourceSize.height: 384
-    visible: false
-    onStatusChanged: stack.settle()
-  }
-
-  // amlbg blurs before it composites; a 24×24 texture under linear filtering
-  // is that blur for a fraction of the cost, and it is what turns a photograph
-  // into the light behind the panel.
-  ShaderEffectSource {
-    id: texA
-    sourceItem: artA
-    hideSource: true
-    live: false
-    recursive: false
-    textureSize: Qt.size(24, 24)
-  }
-
-  ShaderEffectSource {
-    id: texB
-    sourceItem: artB
-    hideSource: true
-    live: false
-    recursive: false
-    textureSize: Qt.size(24, 24)
+    Image {
+      id: artB
+      anchors.fill: parent
+      fillMode: Image.PreserveAspectCrop
+      asynchronous: true
+      cache: false
+      smooth: true
+      onStatusChanged: stack.settle()
+    }
   }
 
   QtObject {
     id: stack
-    property bool showA: true
-    property string shownUrl: ""
-    property string wantedUrl: ""
+    property url wantedUrl
+    property url shownUrl
+    // The shader reads mix(B, A, uMix): above a half, A is the one on screen.
+    // A load lands in the other slot and the fade crosses to it, so the two
+    // never have to swap roles — a swap is a frame with the empty slot in
+    // front.
+    property real target: 1
+    property bool incomingIsB: false
+
+    function shownIsA() {
+      return mesh.uMix > 0.5
+    }
 
     function load(url) {
-      if (url === wantedUrl) return
-      wantedUrl = url
-      var incoming = showA ? artB : artA
-      if (incoming.status === Image.Error) incoming.source = ""
-      incoming.source = url
+      if (url === "" || url === String(wantedUrl)) return
+      incomingIsB = !shownIsA()
+      var slot = incomingIsB ? artB : artA
+      slot.source = url
+      wantedUrl = slot.source
+      target = incomingIsB ? 0 : 1
     }
 
     function settle() {
-      var incoming = showA ? artB : artA
+      var incoming = incomingIsB ? artB : artA
       if (incoming.status !== Image.Ready) return
-      if (String(incoming.source) !== wantedUrl) return
-      if (wantedUrl === shownUrl) return
-      shownUrl = wantedUrl
+      if (incoming.source !== wantedUrl) return
+      if (incoming.source === shownUrl) return
+      shownUrl = incoming.source
+      crossfade.to = target
       crossfade.restart()
     }
   }
 
-  // The new surface fades in over the old one; when it has, the roles swap so
-  // the shader always has a previous texture to mix from.
-  SequentialAnimation {
+  // The new surface dissolves in over the old one.
+  NumberAnimation {
     id: crossfade
-    NumberAnimation { target: mesh; property: "uMix"; from: 0; to: 1; duration: 480; easing.type: Easing.OutCubic }
-    ScriptAction { script: { stack.showA = !stack.showA; mesh.uMix = 1 } }
+    target: mesh
+    property: "uMix"
+    duration: 480
+    easing.type: Easing.OutCubic
   }
 
   ShaderEffect {
@@ -143,8 +130,10 @@ Item {
     anchors.fill: parent
     visible: artA.status === Image.Ready || artB.status === Image.Ready
 
-    property var uArtwork: stack.showA ? texA : texB
-    property var uArtworkPrev: stack.showA ? texB : texA
+    // Fixed roles: uArtwork is A, uArtworkPrev is B, and uMix says how much B.
+    // Nothing swaps underneath, so no frame can show an empty slot.
+    property var uArtwork: tinyA
+    property var uArtworkPrev: tinyB
     property real uMix: 1
     property real uTime: root.clock
     property real uAspect: height > 0 ? width / height : 1.0
