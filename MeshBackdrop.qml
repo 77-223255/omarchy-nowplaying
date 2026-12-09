@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import qs.Commons
 
 // The panel's living surface: the sleeve itself, warped and layered until it
@@ -47,6 +46,9 @@ Item {
     height: 24
     x: 0
     y: 0
+    // Behind the fallback rectangle: the layer still renders, the thumbnail
+    // never shows.
+    z: -1
     layer.enabled: true
     layer.smooth: true
 
@@ -67,6 +69,7 @@ Item {
     height: 24
     x: 0
     y: 0
+    z: -1
     layer.enabled: true
     layer.smooth: true
 
@@ -85,38 +88,44 @@ Item {
     id: stack
     property url wantedUrl
     property url shownUrl
-    // The shader reads mix(B, A, uMix): above a half, A is the one on screen.
-    // A load lands in the other slot and the fade crosses to it, so the two
-    // never have to swap roles — a swap is a frame with the empty slot in
-    // front.
-    property real target: 1
-    property bool incomingIsB: false
-
-    function shownIsA() {
-      return mesh.uMix > 0.5
-    }
+    // Which slot the shader reads once the current fade settles, and which
+    // slot the art that is loading belongs to.
+    property bool shownIsA: true
+    property bool pendingIsA: true
 
     function load(url) {
-      if (url === "" || url === String(wantedUrl)) return
-      incomingIsB = !shownIsA()
-      var slot = incomingIsB ? artB : artA
+      if (url === "") return
+      if (String(wantedUrl) === url) return
+      // The first sleeve goes into the slot the shader already reads, so the
+      // panel opens on artwork rather than fading up from the empty one. Every
+      // later one goes into the other slot, and the fade crosses to it.
+      var first = String(shownUrl) === ""
+      pendingIsA = first ? shownIsA : !shownIsA
+      var slot = pendingIsA ? artA : artB
       slot.source = url
       wantedUrl = slot.source
-      target = incomingIsB ? 0 : 1
     }
 
     function settle() {
-      var incoming = incomingIsB ? artB : artA
+      var incoming = pendingIsA ? artA : artB
       if (incoming.status !== Image.Ready) return
       if (incoming.source !== wantedUrl) return
       if (incoming.source === shownUrl) return
+
       shownUrl = incoming.source
-      crossfade.to = target
+      if (pendingIsA === shownIsA) {
+        // First art: already in front, nothing to cross.
+        mesh.uMix = shownIsA ? 1 : 0
+        return
+      }
+      crossfade.to = pendingIsA ? 1 : 0
       crossfade.restart()
+      shownIsA = pendingIsA
     }
   }
 
-  // The new surface dissolves in over the old one.
+  // The new sleeve dissolves in over the old one, which stays on screen until
+  // this finishes.
   NumberAnimation {
     id: crossfade
     target: mesh
@@ -128,7 +137,9 @@ Item {
   ShaderEffect {
     id: mesh
     anchors.fill: parent
-    visible: artA.status === Image.Ready || artB.status === Image.Ready
+    z: 1
+    // Nothing to show until the first sleeve lands; the fallback covers that.
+    visible: String(stack.shownUrl) !== ""
 
     // Fixed roles: uArtwork is A, uArtworkPrev is B, and uMix says how much B.
     // Nothing swaps underneath, so no frame can show an empty slot.
