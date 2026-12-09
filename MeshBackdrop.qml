@@ -4,13 +4,15 @@ import qs.Commons
 // The panel's living surface: the sleeve itself, warped and layered until it
 // is light rather than a picture.
 //
-// The fragment shader is amlbg's pipeline — three quads at amlbg's scales,
+// The fragment shader is amlbg's pipeline — three layers at amlbg's scales,
 // spins and scrims, its white scrim, its hue grade, its ordered dither. See
 // shaders/mesh.frag, and the notices at the top of it.
 Item {
   id: root
 
-  property string source: ""
+  // A url, not a string: everything stored and compared below is a QUrl, and
+  // a raw string would compare unequal to its own canonical spelling.
+  property url source
   property color accent: "#8a8a8a"
   property real chroma: 0.4
   property bool flowing: true
@@ -99,8 +101,8 @@ Item {
   // overwriting the outgoing sleeve. Two changes inside one fade keep the
   // latest; the one in between is dropped, which is what the ear expects.
   //
-  // Every URL comparison goes through `same()`: a `url` property reads back as
-  // a QUrl object, so `=== ""` is false even when it is empty.
+  // Every comparison between stored slots goes through `same()`: a `url`
+  // property reads back as a QUrl object, so `=== ""` is false even when empty.
   QtObject {
     id: stack
     property url wantedUrl
@@ -152,7 +154,16 @@ Item {
       }
       if (incoming.status !== Image.Ready) return
       if (!same(incoming.source, wantedUrl)) return
-      if (same(incoming.source, shownUrl) && pendingIsA === frontIsA) return
+      // The slot may already hold the sleeve on screen (a track that came
+      // back, or one that never changed): take it as it is rather than fading
+      // two identical textures for half a second.
+      if (same(incoming.source, shownUrl)) {
+        shownUrl = incoming.source
+        frontIsA = pendingIsA
+        mesh.uMix = frontIsA ? 1 : 0
+        drain()
+        return
+      }
 
       shownUrl = incoming.source
       if (pendingIsA === frontIsA || Style.reduceMotion) {
@@ -172,7 +183,6 @@ Item {
       queuedUrl = ""
       // Only chase it if it is still the sleeve the player is on.
       Qt.callLater(function() {
-        if (!root || !stack) return
         if (same(root.source, next)) stack.load(next)
       })
     }
