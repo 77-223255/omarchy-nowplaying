@@ -11,10 +11,9 @@ import "Hush.js" as Hush
 //
 // A clone of omarchy.media: Service.qml still owns the MPRIS service the media
 // keys and the OSD talk to, so those keep working. This file is only what you
-// see. It reads Quickshell's MPRIS service directly rather than through the
-// host's service proxy, so the chip draws whatever happens to the proxy, and
-// the panel is a KeyboardPanel, the layer-shell popup a third-party plugin can
-// own.
+// see. It reads the plugin service's active player — the same rule the
+// built-in media widget uses to choose among several players — and the panel
+// shows that one player, never a list.
 BarWidget {
   id: root
   moduleName: "shienze.media"
@@ -22,7 +21,15 @@ BarWidget {
   // ------------------------------------------------------------------ media
   readonly property var mprisPlayers: Mpris.players ? Mpris.players.values : []
 
-  readonly property var player: {
+  // The plugin's service owns the old media widget's active-player rule and
+  // its full source list. The bar reads that rule instead of picking a player
+  // on its own; the fallback keeps the chip alive if the service is late.
+  readonly property var mediaService: {
+    if (!bar || !bar.shell || typeof bar.shell.serviceFor !== "function") return null
+    return bar.shell.serviceFor("shienze.media")
+  }
+
+  readonly property var fallbackPlayer: {
     var best = null
     var bestScore = -1
     for (var i = 0; i < mprisPlayers.length; i++) {
@@ -31,8 +38,6 @@ BarWidget {
       var title = p.trackTitle ? p.trackTitle : ""
       var artist = p.trackArtist ? p.trackArtist : ""
       if (!title && !artist) continue
-      // A player making sound wins; then one with artwork; then the one that
-      // has the most to say.
       var score = (p.isPlaying ? 8 : 0) + (p.trackArtUrl ? 2 : 0)
         + (title ? 1 : 0) + (artist ? 1 : 0)
       if (score > bestScore) {
@@ -43,24 +48,21 @@ BarWidget {
     return best
   }
 
+  readonly property var player: {
+    var active = mediaService ? mediaService.activePlayer : null
+    return active || fallbackPlayer
+  }
+
   readonly property bool playing: !!player && !!player.isPlaying
 
-  // Players blank their metadata for a moment between tracks, and some do it
-  // on pause too. What was last known is kept, so a skip does not flash the
-  // chip away and the panel does not close under the cursor mid-pause.
-  property string heldTitle: ""
-  property string heldArtist: ""
-  property string heldArt: ""
-
-  readonly property string title: player && player.trackTitle ? player.trackTitle : heldTitle
-  readonly property string artist: player && player.trackArtist ? player.trackArtist : heldArtist
+  readonly property string title: player && player.trackTitle ? player.trackTitle : ""
+  readonly property string artist: player && player.trackArtist ? player.trackArtist : ""
   // Anything but an image the engine can open is treated as no art: a stale
   // http URL from a player that has since exited would otherwise be fetched
   // by the bar.
   readonly property string artUrl: {
     var url = player && player.trackArtUrl ? String(player.trackArtUrl) : ""
-    if (url === "") return heldArt
-    return acceptableArt(url) ? url : ""
+    return url !== "" && acceptableArt(url) ? url : ""
   }
 
   function acceptableArt(url) {
@@ -70,11 +72,11 @@ BarWidget {
 
   readonly property bool hasMedia: title !== "" || artist !== ""
 
-  onTitleChanged: if (title !== "") heldTitle = title
-  onArtistChanged: if (artist !== "") heldArtist = artist
-  onArtUrlChanged: if (artUrl !== "") heldArt = artUrl
-
   function act(name) {
+    if (mediaService && mediaService.runAction) {
+      mediaService.runAction(name, false)
+      return true
+    }
     if (!player) return false
     if (name === "next") {
       if (!player.canGoNext) return false
@@ -121,19 +123,6 @@ BarWidget {
   }
 
   property real maxLabelWidth: Style.space(Number(setting("maxLabelWidth", 180)))
-
-  // A player that quits leaves its last track behind. Held metadata is for
-  // covering a skip's gap, not for keeping a dead player's chip on the bar.
-  Timer {
-    id: releaseHeld
-    interval: 4000
-    running: root.player === null && (root.heldTitle !== "" || root.heldArtist !== "" || root.heldArt !== "")
-    onTriggered: {
-      root.heldTitle = ""
-      root.heldArtist = ""
-      root.heldArt = ""
-    }
-  }
 
   // ------------------------------------------------------------------- chip
   // The panel hangs off the chip, so the chip has to outlive a pause.

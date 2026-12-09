@@ -39,6 +39,13 @@ omarchy-restart-shell
 
 No wheel, no transport buttons, no progress bar: two verbs and a picture.
 
+## Sources
+
+The bar follows the service's active-player rule — the same rule the built-in
+media widget uses — so every MPRIS player is considered when choosing what to
+show. The panel always shows that one player, never a list: what is on the bar
+is what is in the panel.
+
 ## The surface
 
 The sleeve is square and drawn at one source pixel per device pixel, so a
