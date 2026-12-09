@@ -17,19 +17,26 @@ Item {
   property real chroma: 0.4
   property bool flowing: true
 
+  // How far amlbg's translated layers travel, and how much of the mesh warp
+  // to apply. Both are 1 for the faithful composition; a portrait panel can
+  // dial the translation back without losing the drift.
+  property real shift: 1.0
+  property real warp: 1.0
+
   // hush's full-screen tuning: the busier the cover, the heavier the scrim
   // over it (blackScrim = clamp(0.28 + chroma·0.36, 0.28, 0.62)).
   readonly property real scrim: Math.max(0.28, Math.min(0.62, 0.28 + chroma * 0.36))
 
-  // amlbg's clock is in seconds, and its layer periods are 120 / 70 / 90 of
-  // them. It counts up without a loop point, because the drift never repeats
+  // hush advances amlbg's clock by 1.35× real time and renders at 60 fps.
+  // The clock counts up without a loop point, because the drift never repeats
   // and a restart would cut the surface back to where it began.
+  readonly property real speed: 1.35
   property real clock: 0
   Timer {
-    interval: 33
+    interval: 16
     repeat: true
     running: root.flowing && !Style.reduceMotion
-    onTriggered: root.clock += interval / 1000.0
+    onTriggered: root.clock += interval / 1000.0 * root.speed
   }
 
   clip: true
@@ -46,15 +53,17 @@ Item {
   // in the surface as well as in the artwork. They are layered items rather
   // than ShaderEffectSources: a source with live:false never picked up an
   // image that arrived after it was created inside the popup, and the surface
-  // stayed whiteScrim-over-black. A layered item at 24×24 is the same cheap
-  // blur — linear filtering up to the card size is what turns a photograph
-  // into light — and it renders with the scene.
+  // stayed whiteScrim-over-black. A layered item at 8×8 is the cheap blur:
+  // amlbg renders into a quarter-resolution target and then blurs it with a
+  // 120–160 px gaussian, which at this panel's size leaves about six samples
+  // across the surface. Linear filtering of an 8×8 sleeve is the same kind of
+  // low-pass, and it renders with the scene.
   //
   // They sit under the shader, which is opaque, so the thumbnails never show.
   Item {
     id: tinyA
-    width: 24
-    height: 24
+    width: 8
+    height: 8
     z: -1
     layer.enabled: true
     layer.smooth: true
@@ -66,16 +75,16 @@ Item {
       asynchronous: true
       cache: false
       smooth: true
-      sourceSize.width: 24
-      sourceSize.height: 24
+      sourceSize.width: 8
+      sourceSize.height: 8
       onStatusChanged: stack.settle()
     }
   }
 
   Item {
     id: tinyB
-    width: 24
-    height: 24
+    width: 8
+    height: 8
     z: -1
     layer.enabled: true
     layer.smooth: true
@@ -87,8 +96,8 @@ Item {
       asynchronous: true
       cache: false
       smooth: true
-      sourceSize.width: 24
-      sourceSize.height: 24
+      sourceSize.width: 8
+      sourceSize.height: 8
       onStatusChanged: stack.settle()
     }
   }
@@ -194,7 +203,7 @@ Item {
     id: crossfade
     target: mesh
     property: "uMix"
-    duration: Style.duration(480)
+    duration: Style.duration(800)
     easing.type: Easing.OutCubic
     onFinished: {
       stack.frontIsA = stack.pendingIsA
@@ -219,13 +228,16 @@ Item {
     property real uAspect: height > 0 ? width / height : 1.0
     property real uScrim: root.scrim
     // amlbg's own base saturation (2.4, from j() on the exciting path) times
-    // hush's saturationScale.
+    // hush's saturationScale. This is hush's full-screen (landscape) value;
+    // at a portrait aspect amlbg itself would pick 2.0 × 1.9.
     property real uSaturation: 2.4 * 1.9
     property real uWhiteScrim: 0.1
     property real uBrightness: 1.02
     property real uContrast: 1.0
     property real uGrade: 1.0
     property real uDither: 1.0 / 255.0
+    property real uShift: root.shift
+    property real uWarp: root.warp
 
     fragmentShader: Qt.resolvedUrl("shaders/mesh.frag.qsb")
   }

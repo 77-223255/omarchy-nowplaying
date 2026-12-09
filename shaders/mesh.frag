@@ -1,25 +1,31 @@
 #version 440
 
-// The album backdrop — amlbg's own pipeline, numbers and all.
+// The album backdrop — amlbg's pipeline, as close as one fragment pass gets.
 //
 // amlbg: reverse-engineered Apple Music animated backdrops, by nurislamaibekuly
 //        https://github.com/nurislamaibekuly/amlbg — AGPL-3.0-only.
 //        This file is a derivative of its shaders and is licensed the same way.
 //
-// amlbg (the engine behind hush's NetEase skin, and behind Apple Music's
-// animated backdrops) draws the sleeve three times into one target: three
-// quads at different scales, spinning at their own periods, each a step
-// darker than the last, then blurs the lot and grades it. A Qt Quick
-// ShaderEffect gets one fragment pass and no vertex arrays, so the same three
-// layers are drawn back to front here, in NDC, with the same matrices and the
-// same periods. Only the mesh displacement is stood in for by a noise field,
-// because the warp is a vertex-shader job there.
+// amlbg draws the sleeve three times into a quarter-resolution target: three
+// quads at different scales and offsets, spinning at their own periods, each a
+// step darker than the last. It then blurs that target with a wide gaussian and
+// warps the whole blurred frame through a slowly breathing mesh. A Qt Quick
+// ShaderEffect gets one fragment pass and no vertex arrays, so:
 //
-// From amlbg:  f0 = [ 1.4 / -0.25·0.7 @70s / 0.7·0.7 @90s over f0[0] @120s ]
+//   - the three quads are composed back to front here, with amlbg's matrices;
+//   - the gaussian is stood in for by an 8×8 reduction of the sleeve, which is
+//     about the detail amlbg leaves after its blur at this panel's size, plus
+//     the soft edge on each inner quad;
+//   - the mesh warp is stood in for by two fixed noise fields blended on the
+//     same slow clock as amlbg's two mesh targets, applied to the screen point
+//     before the quads are sampled, so the quad edges breathe with the surface.
+//
+// From amlbg:  f0 = [ 1.4 @120s / T(-.25,.15)·S(.7) @70s /
+//                    T(.7,.7)·S(.7) as a child of f0[0] @90s ]
 //              u0 = 0.0075 (scrim per instance), whiteScrim = 0.1,
 //              dither = 1/255, colourGrade on, contrast 1.
 // From hush:   blackScrim = 0.28 + chroma·0.36, saturation = 2.4·1.9,
-//              brightness = 1.02.
+//              brightness = 1.02, speed 1.35.
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -37,6 +43,8 @@ layout(std140, binding = 0) uniform buf {
     float uMix;
     float uGrade;
     float uDither;
+    float uShift;
+    float uWarp;
 };
 
 layout(binding = 1) uniform sampler2D uArtwork;
@@ -66,27 +74,36 @@ mat2 rot(float a) {
     return mat2(c, -s, s, c);
 }
 
-// The stand-in for amlbg's mesh vertices travelling to their next target:
-// the sample point drifts on two noise fields, so the stretch between them
-// moves the way a warped grid does.
-vec2 flow(vec2 p, float t) {
-    vec2 q;
-    q.x = vnoise(p * 3.1 + vec2(t * 0.55, -t * 0.31));
-    q.y = vnoise(p * 3.1 + vec2(5.2, 1.3) + vec2(-t * 0.43, t * 0.62));
-    return (q - 0.5) * 0.30;
+// amlbg has two mesh targets and a warpMix that breathes between them. Two
+// fixed noise fields on the same 22 s clock stand in for those two targets.
+vec2 noiseField(vec2 p, vec2 seed) {
+    return vec2(vnoise(p * 3.1 + seed),
+                vnoise(p * 3.1 + vec2(5.2, 1.3) + seed));
 }
 
-// One instance: a quad of `scale` at `angle`, painted where it covers.
-vec4 layer(vec2 ndc, float scale, float angle, float scrim, float t) {
-    vec2 p = rot(-angle) * ndc / scale;
-    float edge = max(abs(p.x), abs(p.y));
-    if (edge > 1.0) return vec4(0.0, 0.0, 0.0, 0.0);
+vec2 flow(vec2 p, float t) {
+    float m = 0.5 + 0.5 * sin(t * TAU / 22.0);
+    return (mix(noiseField(p, vec2(0.0, 0.0)),
+                noiseField(p, vec2(17.0, -9.0)), m) - 0.5) * 0.24 * uWarp;
+}
 
-    vec2 uv = p * 0.5 + 0.5;
-    uv += flow(uv, t);
-    // A track change dissolves on the surface, not just on the artwork.
-    vec3 c = mix(texture(uArtworkPrev, clamp(uv, 0.0, 1.0)).rgb,
-                 texture(uArtwork, clamp(uv, 0.0, 1.0)).rgb,
+// One quad: a square of `scale` at `angle`, whose centre sits at `offset`
+// rotated by `offsetAngle` (amlbg's R·T·S order, so the centre orbits rather
+// than sitting at a fixed screen offset). `base` is the widest layer: it is
+// always painted, because the warped screen may reach past its edge and the
+// outer layer is the surface, not a cut-out.
+vec4 layer(vec2 ndc, float scale, float angle, float offsetAngle,
+           vec2 offset, float scrim, bool base) {
+    vec2 off = rot(offsetAngle) * offset;
+    vec2 p = rot(-angle) * (ndc - off) / scale;
+    float edge = max(abs(p.x), abs(p.y));
+    if (!base && edge > 1.0) return vec4(0.0, 0.0, 0.0, 0.0);
+
+    // The 8×8 source is the blur; sampling at the edge is clamped so the
+    // reduced sleeve never wraps.
+    vec2 uv = clamp(p * 0.5 + 0.5, 0.0, 1.0);
+    vec3 c = mix(texture(uArtworkPrev, uv).rgb,
+                 texture(uArtwork, uv).rgb,
                  uMix);
 
     // amlbg's rotate pass, unchanged: scrim, contrast, saturation about luma.
@@ -95,8 +112,7 @@ vec4 layer(vec2 ndc, float scale, float angle, float scrim, float t) {
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(l), c, uSaturation);
 
-    // The blur that would have softened this seam.
-    return vec4(c, smoothstep(1.0, 0.55, edge));
+    return vec4(c, base ? 1.0 : 1.0 - smoothstep(0.55, 1.0, edge));
 }
 
 // amlbg's grade(), unchanged: take some chroma out of the reds and the blues
@@ -135,14 +151,29 @@ float dither(vec2 position, float step) {
 }
 
 void main() {
-    vec2 ndc = vec2((qt_TexCoord0.x - 0.5) * 2.0 * uAspect, (qt_TexCoord0.y - 0.5) * 2.0);
+    vec2 ndc = vec2((qt_TexCoord0.x - 0.5) * 2.0 * uAspect,
+                    (qt_TexCoord0.y - 0.5) * 2.0);
+
+    // The mesh pass is after the blur in amlbg: warp the screen point, then
+    // sample the quads through it. Doing this before the layer matrices means
+    // the quad edges move with the surface, the way amlbg's mesh moves them.
+    vec2 warped = ndc + flow(ndc * 0.5 + 0.5, uTime) * 2.0;
+
+    float a0Angle = TAU * uTime / 120.0;
+    float a1Angle = TAU * uTime / 70.0;
+    float a2Angle = TAU * uTime / 90.0;
 
     // amlbg's f0, in draw order: the widest layer first, each later one
     // smaller, turned, and 0.0075 darker, so the middle of the panel is the
-    // smallest turn of the sleeve.
-    vec4 a0 = layer(ndc, 1.40, TAU * uTime / 120.0, uScrim, uTime);
-    vec4 a1 = layer(ndc, 0.70, -0.25 + TAU * uTime / 70.0, uScrim + 0.0075, uTime);
-    vec4 a2 = layer(ndc, 0.70, 0.70 + TAU * uTime / 120.0 + TAU * uTime / 90.0, uScrim + 0.015, uTime);
+    // smallest turn of the sleeve. The translations orbit with the layer
+    // (R·T·S); layer 2 inherits its parent's 120 s rotation but not its
+    // translation.
+    vec4 a0 = layer(warped, 1.40, a0Angle, a0Angle,
+                    vec2(0.0), uScrim, true);
+    vec4 a1 = layer(warped, 0.70, a1Angle, a1Angle,
+                    vec2(-0.25, 0.15) * uShift, uScrim + 0.0075, false);
+    vec4 a2 = layer(warped, 0.70, a2Angle + a0Angle, a2Angle,
+                    vec2(0.70, 0.70) * uShift, uScrim + 0.015, false);
 
     vec3 c = a0.rgb;
     c = mix(c, a1.rgb, a1.a);

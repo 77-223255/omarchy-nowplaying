@@ -27,6 +27,8 @@ Panel {
   readonly property bool playing: hostWidget ? hostWidget.playing === true : false
   readonly property color accent: hostWidget ? hostWidget.accentColor : Commons.Color.accent
   readonly property real chroma: hostWidget ? hostWidget.accentChroma : 0.4
+  readonly property real coverLum: hostWidget && typeof hostWidget.accentLum === "number"
+    ? hostWidget.accentLum : 0.5
 
   // One ease for the whole panel: the artwork, the words and the surface all
   // travel to the next track's colour together instead of the text snapping
@@ -41,11 +43,11 @@ Panel {
   }
 
   readonly property color titleColor: {
-    var c = Hush.lift(Hush.hexToRgb(liveAccent.toString()), 0.55, 0.96)
+    var c = Hush.panelInk(Hush.hexToRgb(liveAccent.toString()), coverLum, "title")
     return Qt.rgba(c.r / 255, c.g / 255, c.b / 255, 1)
   }
   readonly property color subColor: {
-    var c = Hush.lift(Hush.hexToRgb(liveAccent.toString()), 0.40, 0.78)
+    var c = Hush.panelInk(Hush.hexToRgb(liveAccent.toString()), coverLum, "sub")
     return Qt.rgba(c.r / 255, c.g / 255, c.b / 255, 1)
   }
   readonly property color emptyFill: hostWidget && hostWidget.bar
@@ -83,7 +85,7 @@ Panel {
       source: root.artUrl
       accent: root.liveAccent
       chroma: root.liveChroma
-      flowing: root.playing
+      flowing: root.playing && root.opened
       z: -1
     }
 
@@ -253,6 +255,9 @@ Panel {
         width: parent.width
         text: root.title
         color: root.titleColor
+        style: Text.Outline
+        styleColor: root.coverLum > 0.40 ? Qt.rgba(1, 1, 1, 0.20)
+                                         : Qt.rgba(0, 0, 0, 0.28)
         font.family: Style.font.family
         font.pixelSize: Style.font.title + Style.space(4)
         font.weight: Font.DemiBold
@@ -275,6 +280,9 @@ Panel {
         width: parent.width
         text: root.artist
         color: root.subColor
+        style: Text.Outline
+        styleColor: root.coverLum > 0.40 ? Qt.rgba(1, 1, 1, 0.20)
+                                         : Qt.rgba(0, 0, 0, 0.28)
         font.family: Style.font.family
         font.pixelSize: Style.font.subtitle
         font.weight: Font.Normal

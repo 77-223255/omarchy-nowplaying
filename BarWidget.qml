@@ -103,6 +103,7 @@ BarWidget {
   // Shared with the panel so both are tinted from one reading of one image.
   readonly property color accentColor: palette.accent
   readonly property real accentChroma: palette.coverChroma
+  readonly property real accentLum: palette.coverLum
 
   readonly property color titleColor: {
     var c = Hush.lift(accentRgb, 0.55, 0.96)
