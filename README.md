@@ -80,9 +80,10 @@ the blur and mesh above are approximations rather than the exact passes.
 (`qt6-shadertools` provides `qsb`, and the shell loads the `.qsb`, never the
 `.frag`.)
 
-The panel's words use the sleeve's extracted accent itself — the same colour
-as the bar label and hush's progress bars — with a thin dark edge so a
-mid-light accent still reads over the moving sleeve.
+The panel's words use the sleeve's extracted accent itself — the same accent
+hush's progress bars use and the bar label is tinted from — with a thin edge
+chosen from the accent's lightness so a mid-light accent still reads over the
+moving sleeve.
 
 ## Differences from the built-in media widget
 
