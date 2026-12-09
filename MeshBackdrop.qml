@@ -93,9 +93,14 @@ Item {
 
   // Slot bookkeeping. `frontIsA` is the slot at full weight — the one the
   // shader reads when nothing is crossing — and it only moves when a fade has
-  // finished. A load therefore always lands in the slot nobody is looking at,
-  // even if it arrives in the middle of a fade: it waits in `queuedUrl`
-  // instead of overwriting the outgoing sleeve.
+  // finished (or at once, for the first sleeve or with animation turned off).
+  // A load therefore always lands in the slot nobody is looking at, even if it
+  // arrives in the middle of a fade: it waits in `queuedUrl` instead of
+  // overwriting the outgoing sleeve. Two changes inside one fade keep the
+  // latest; the one in between is dropped, which is what the ear expects.
+  //
+  // Every URL comparison goes through `same()`: a `url` property reads back as
+  // a QUrl object, so `=== ""` is false even when it is empty.
   QtObject {
     id: stack
     property url wantedUrl
@@ -104,8 +109,17 @@ Item {
     property bool frontIsA: true
     property bool pendingIsA: true
 
+    function same(a, b) {
+      return String(a) === String(b)
+    }
+
     function load(url) {
-      if (url === "" || String(wantedUrl) === url) return
+      if (same(url, "")) return
+      if (same(wantedUrl, url)) {
+        // Nothing new to fetch; drop anything a fade was holding for later.
+        queuedUrl = ""
+        return
+      }
       if (crossfade.running) {
         queuedUrl = url
         return
@@ -114,29 +128,31 @@ Item {
     }
 
     function start(url) {
+      if (same(url, "")) return
       // The first sleeve goes into the slot the shader already reads, so the
       // panel opens on artwork rather than fading up from an empty one.
-      var first = String(shownUrl) === ""
+      var first = same(shownUrl, "")
       pendingIsA = first ? frontIsA : !frontIsA
       var slot = pendingIsA ? artA : artB
       wantedUrl = url
-      // The slot may still hold this very sleeve from two tracks ago; an
-      // assignment would be a no-op and no Ready would ever arrive, so ask
-      // the slot directly instead.
-      if (slot.source !== url) slot.source = url
+      // A slot still holding this very sleeve from two tracks ago would not
+      // emit Ready again, so settle it here instead of waiting.
+      if (!same(slot.source, url)) slot.source = url
       if (slot.status === Image.Ready) settle()
     }
 
     function settle() {
       var incoming = pendingIsA ? artA : artB
       if (incoming.status === Image.Error) {
-        // Let the next track ask again; a latched URL would never retry.
+        // Empty the slot as well: a QQuickImage will not re-decode the same
+        // URL after an error, so leaving it there would latch the failure.
+        incoming.source = ""
         wantedUrl = ""
         return
       }
       if (incoming.status !== Image.Ready) return
-      if (incoming.source !== wantedUrl) return
-      if (incoming.source === shownUrl && pendingIsA === frontIsA) return
+      if (!same(incoming.source, wantedUrl)) return
+      if (same(incoming.source, shownUrl) && pendingIsA === frontIsA) return
 
       shownUrl = incoming.source
       if (pendingIsA === frontIsA || Style.reduceMotion) {
@@ -151,10 +167,14 @@ Item {
     }
 
     function drain() {
-      if (queuedUrl === "") return
+      if (same(queuedUrl, "")) return
       var next = queuedUrl
       queuedUrl = ""
-      Qt.callLater(function() { stack.load(next) })
+      // Only chase it if it is still the sleeve the player is on.
+      Qt.callLater(function() {
+        if (!root || !stack) return
+        if (same(root.source, next)) stack.load(next)
+      })
     }
   }
 
