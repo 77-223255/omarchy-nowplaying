@@ -32,22 +32,27 @@ Item {
 
   clip: true
 
-  // Two copies of the sleeve at thumbnail size, so a track change is a
-  // cross-fade on the surface as well as on the artwork.
+  // Shown until the first sleeve arrives, and never again: from then on the
+  // surface is the artwork.
+  Rectangle {
+    anchors.fill: parent
+    color: root.accent
+    z: 0
+  }
+
+  // Two copies of the sleeve at thumbnail size, so a track change can cross
+  // in the surface as well as in the artwork. They are layered items rather
+  // than ShaderEffectSources: a source with live:false never picked up an
+  // image that arrived after it was created inside the popup, and the surface
+  // stayed whiteScrim-over-black. A layered item at 24×24 is the same cheap
+  // blur — linear filtering up to the card size is what turns a photograph
+  // into light — and it renders with the scene.
   //
-  // They are layered items rather than ShaderEffectSources: a source with
-  // live:false never picked up an image that arrived after it was created in
-  // this popup, and the surface stayed whiteScrim-over-black. A layered item
-  // at 24×24 is the same cheap blur — it is what linear filtering up to the
-  // card size turns a photograph into — and it renders with the scene.
+  // They sit under the shader, which is opaque, so the thumbnails never show.
   Item {
     id: tinyA
     width: 24
     height: 24
-    x: 0
-    y: 0
-    // Behind the fallback rectangle: the layer still renders, the thumbnail
-    // never shows.
     z: -1
     layer.enabled: true
     layer.smooth: true
@@ -59,6 +64,8 @@ Item {
       asynchronous: true
       cache: false
       smooth: true
+      sourceSize.width: 24
+      sourceSize.height: 24
       onStatusChanged: stack.settle()
     }
   }
@@ -67,8 +74,6 @@ Item {
     id: tinyB
     width: 24
     height: 24
-    x: 0
-    y: 0
     z: -1
     layer.enabled: true
     layer.smooth: true
@@ -80,69 +85,103 @@ Item {
       asynchronous: true
       cache: false
       smooth: true
+      sourceSize.width: 24
+      sourceSize.height: 24
       onStatusChanged: stack.settle()
     }
   }
 
+  // Slot bookkeeping. `frontIsA` is the slot at full weight — the one the
+  // shader reads when nothing is crossing — and it only moves when a fade has
+  // finished. A load therefore always lands in the slot nobody is looking at,
+  // even if it arrives in the middle of a fade: it waits in `queuedUrl`
+  // instead of overwriting the outgoing sleeve.
   QtObject {
     id: stack
     property url wantedUrl
     property url shownUrl
-    // Which slot the shader reads once the current fade settles, and which
-    // slot the art that is loading belongs to.
-    property bool shownIsA: true
+    property url queuedUrl
+    property bool frontIsA: true
     property bool pendingIsA: true
 
     function load(url) {
-      if (url === "") return
-      if (String(wantedUrl) === url) return
+      if (url === "" || String(wantedUrl) === url) return
+      if (crossfade.running) {
+        queuedUrl = url
+        return
+      }
+      start(url)
+    }
+
+    function start(url) {
       // The first sleeve goes into the slot the shader already reads, so the
-      // panel opens on artwork rather than fading up from the empty one. Every
-      // later one goes into the other slot, and the fade crosses to it.
+      // panel opens on artwork rather than fading up from an empty one.
       var first = String(shownUrl) === ""
-      pendingIsA = first ? shownIsA : !shownIsA
+      pendingIsA = first ? frontIsA : !frontIsA
       var slot = pendingIsA ? artA : artB
-      slot.source = url
-      wantedUrl = slot.source
+      wantedUrl = url
+      // The slot may still hold this very sleeve from two tracks ago; an
+      // assignment would be a no-op and no Ready would ever arrive, so ask
+      // the slot directly instead.
+      if (slot.source !== url) slot.source = url
+      if (slot.status === Image.Ready) settle()
     }
 
     function settle() {
       var incoming = pendingIsA ? artA : artB
+      if (incoming.status === Image.Error) {
+        // Let the next track ask again; a latched URL would never retry.
+        wantedUrl = ""
+        return
+      }
       if (incoming.status !== Image.Ready) return
       if (incoming.source !== wantedUrl) return
-      if (incoming.source === shownUrl) return
+      if (incoming.source === shownUrl && pendingIsA === frontIsA) return
 
       shownUrl = incoming.source
-      if (pendingIsA === shownIsA) {
-        // First art: already in front, nothing to cross.
-        mesh.uMix = shownIsA ? 1 : 0
+      if (pendingIsA === frontIsA || Style.reduceMotion) {
+        // First art, or animation turned off: straight to it.
+        frontIsA = pendingIsA
+        mesh.uMix = frontIsA ? 1 : 0
+        drain()
         return
       }
       crossfade.to = pendingIsA ? 1 : 0
       crossfade.restart()
-      shownIsA = pendingIsA
+    }
+
+    function drain() {
+      if (queuedUrl === "") return
+      var next = queuedUrl
+      queuedUrl = ""
+      Qt.callLater(function() { stack.load(next) })
     }
   }
 
-  // The new sleeve dissolves in over the old one, which stays on screen until
-  // this finishes.
+  // The new sleeve dissolves in over the old one, which keeps its weight
+  // until this finishes.
   NumberAnimation {
     id: crossfade
     target: mesh
     property: "uMix"
-    duration: 480
+    duration: Style.duration(480)
     easing.type: Easing.OutCubic
+    onFinished: {
+      stack.frontIsA = stack.pendingIsA
+      stack.drain()
+    }
   }
 
   ShaderEffect {
     id: mesh
     anchors.fill: parent
     z: 1
+
     // Nothing to show until the first sleeve lands; the fallback covers that.
     visible: String(stack.shownUrl) !== ""
 
-    // Fixed roles: uArtwork is A, uArtworkPrev is B, and uMix says how much B.
-    // Nothing swaps underneath, so no frame can show an empty slot.
+    // Fixed roles: uArtwork is A and uArtworkPrev is B, and uMix is how much
+    // A is in the picture.
     property var uArtwork: tinyA
     property var uArtworkPrev: tinyB
     property real uMix: 1
