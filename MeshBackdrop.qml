@@ -5,10 +5,9 @@ import qs.Commons
 // The panel's living surface: the sleeve itself, warped and layered until it
 // is light rather than a picture.
 //
-// The fragment shader is a port of amlbg's composite — the black scrim ladder,
-// the luma-preserving saturation, Apple Music's hue grade, the brightness and
-// the ordered dither all come from there unchanged, and the drift stands in
-// for the mesh its vertices travel over. See shaders/mesh.frag.
+// The fragment shader is amlbg's pipeline — three quads at amlbg's scales,
+// spins and scrims, its white scrim, its hue grade, its ordered dither. See
+// shaders/mesh.frag, and the notices at the top of it.
 Item {
   id: root
 
@@ -18,33 +17,51 @@ Item {
   property bool flowing: true
   property real radius: 0
 
-  // amlbg's full-screen tuning, the one hush uses when the artwork owns the
-  // whole surface: the busier the cover, the heavier the scrim over it.
+  // hush's full-screen tuning: the busier the cover, the heavier the scrim
+  // over it (blackScrim = clamp(0.28 + chroma·0.36, 0.28, 0.62)).
   readonly property real scrim: Math.max(0.28, Math.min(0.62, 0.28 + chroma * 0.36))
 
-  // One clock, stopped when the music is. It counts up without a loop point,
-  // because the drift never repeats and a restart would cut the surface back
-  // to where it began. Ten units a second is the speed the mesh reads as
-  // flowing rather than as a still frame.
+  // amlbg's clock is in seconds, and its layer periods are 120 / 70 / 90 of
+  // them. It counts up without a loop point, because the drift never repeats
+  // and a restart would cut the surface back to where it began.
   property real clock: 0
   Timer {
     interval: 33
     repeat: true
     running: root.flowing && !Style.reduceMotion
-    onTriggered: root.clock += 0.33
+    onTriggered: root.clock += interval / 1000.0
   }
 
-  clip: true
+  // Where the card's corner cuts the surface off.
+  layer.enabled: root.radius > 0
+  layer.effect: MultiEffect {
+    maskEnabled: true
+    maskSource: cornerMask
+    maskThresholdMin: 0.5
+    maskSpreadAtMin: 0.05
+  }
+
+  Rectangle {
+    id: cornerMask
+    anchors.fill: parent
+    radius: root.radius
+    color: "black"
+    visible: false
+    layer.enabled: true
+  }
 
   Rectangle {
     anchors.fill: parent
+    radius: root.radius
     color: root.accent
   }
 
+  // Two copies of the sleeve, so a track change is a cross-fade on the
+  // surface as well as on the artwork: the incoming one decodes behind the
+  // one on screen and takes over over half a second.
   Image {
-    id: art
+    id: artA
     anchors.fill: parent
-    source: root.source
     fillMode: Image.PreserveAspectCrop
     asynchronous: true
     cache: false
@@ -52,43 +69,88 @@ Item {
     sourceSize.width: 384
     sourceSize.height: 384
     visible: false
+    onStatusChanged: stack.settle()
   }
 
+  Image {
+    id: artB
+    anchors.fill: parent
+    fillMode: Image.PreserveAspectCrop
+    asynchronous: true
+    cache: false
+    smooth: true
+    sourceSize.width: 384
+    sourceSize.height: 384
+    visible: false
+    onStatusChanged: stack.settle()
+  }
+
+  // amlbg blurs before it composites; a 24×24 texture under linear filtering
+  // is that blur for a fraction of the cost, and it is what turns a photograph
+  // into the light behind the panel.
   ShaderEffectSource {
-    id: artTexture
-    sourceItem: art
+    id: texA
+    sourceItem: artA
     hideSource: true
     live: false
     recursive: false
-    // The artwork is handed to the shader at thumbnail size on purpose: amlbg
-    // blurs its mesh before it composites, and sampling a 32px texture with
-    // linear filtering is the same softening for a fraction of the cost. It is
-    // what turns a photograph into the light behind the panel.
     textureSize: Qt.size(24, 24)
+  }
+
+  ShaderEffectSource {
+    id: texB
+    sourceItem: artB
+    hideSource: true
+    live: false
+    recursive: false
+    textureSize: Qt.size(24, 24)
+  }
+
+  QtObject {
+    id: stack
+    property bool showA: true
+    property string shownUrl: ""
+    property string wantedUrl: ""
+
+    function load(url) {
+      if (url === wantedUrl) return
+      wantedUrl = url
+      var incoming = showA ? artB : artA
+      if (incoming.status === Image.Error) incoming.source = ""
+      incoming.source = url
+    }
+
+    function settle() {
+      var incoming = showA ? artB : artA
+      if (incoming.status !== Image.Ready) return
+      if (String(incoming.source) !== wantedUrl) return
+      if (wantedUrl === shownUrl) return
+      shownUrl = wantedUrl
+      crossfade.restart()
+    }
+  }
+
+  // The new surface fades in over the old one; when it has, the roles swap so
+  // the shader always has a previous texture to mix from.
+  SequentialAnimation {
+    id: crossfade
+    NumberAnimation { target: mesh; property: "uMix"; from: 0; to: 1; duration: 480; easing.type: Easing.OutCubic }
+    ScriptAction { script: { stack.showA = !stack.showA; mesh.uMix = 1 } }
   }
 
   ShaderEffect {
     id: mesh
     anchors.fill: parent
-    visible: art.status === Image.Ready
+    visible: artA.status === Image.Ready || artB.status === Image.Ready
 
-    // amlbg blurs its three layers before it grades them; a fragment shader
-    // cannot read its own neighbours, so the gaussian is the layer effect on
-    // top of the mesh instead of a tap loop inside it.
-    layer.enabled: true
-    layer.effect: MultiEffect {
-      blurEnabled: true
-      blur: 1.0
-      blurMax: 64
-      blurMultiplier: 6.0
-    }
-
-    property var uArtwork: artTexture
+    property var uArtwork: stack.showA ? texA : texB
+    property var uArtworkPrev: stack.showA ? texB : texA
+    property real uMix: 1
     property real uTime: root.clock
-    property real uAspect: width > 0 && height > 0 ? width / height : 1.0
+    property real uAspect: height > 0 ? width / height : 1.0
     property real uScrim: root.scrim
     // amlbg's own base saturation (2.4, from j() on the exciting path) times
-    // hush's full-screen saturationScale.
+    // hush's saturationScale.
     property real uSaturation: 2.4 * 1.9
     property real uWhiteScrim: 0.1
     property real uBrightness: 1.02
@@ -98,4 +160,7 @@ Item {
 
     fragmentShader: Qt.resolvedUrl("shaders/mesh.frag.qsb")
   }
+
+  onSourceChanged: stack.load(source)
+  Component.onCompleted: stack.load(source)
 }

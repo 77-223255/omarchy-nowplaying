@@ -168,15 +168,3 @@ function lift(accent, saturation, lightness) {
   var a = rgbToHsl(accent.r, accent.g, accent.b)
   return hslToRgb(a.h, clamp(a.s * saturation, 0, 1), lightness)
 }
-
-// The four drifting fields of the backdrop, all off one hue so they read as
-// one surface rather than as four coloured circles.
-function field(accent, hueShift, saturation, lightness) {
-  var a = rgbToHsl(accent.r, accent.g, accent.b)
-  return hslToRgb(a.h + hueShift, clamp(a.s * saturation, 0.05, 1), lightness)
-}
-
-function css(rgb, alpha) {
-  var a = alpha === undefined ? 1 : alpha
-  return "rgba(" + rgb.r + ", " + rgb.g + ", " + rgb.b + ", " + a + ")"
-}

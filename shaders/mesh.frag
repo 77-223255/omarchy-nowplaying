@@ -2,6 +2,10 @@
 
 // The album backdrop — amlbg's own pipeline, numbers and all.
 //
+// amlbg: reverse-engineered Apple Music animated backdrops, by nurislamaibekuly
+//        https://github.com/nurislamaibekuly/amlbg — AGPL-3.0-only.
+//        This file is a derivative of its shaders and is licensed the same way.
+//
 // amlbg (the engine behind hush's NetEase skin, and behind Apple Music's
 // animated backdrops) draws the sleeve three times into one target: three
 // quads at different scales, spinning at their own periods, each a step
@@ -30,11 +34,13 @@ layout(std140, binding = 0) uniform buf {
     float uBrightness;
     float uContrast;
     float uAspect;
+    float uMix;
     float uGrade;
     float uDither;
 };
 
 layout(binding = 1) uniform sampler2D uArtwork;
+layout(binding = 2) uniform sampler2D uArtworkPrev;
 
 const float TAU = 6.283185307179586;
 
@@ -65,8 +71,8 @@ mat2 rot(float a) {
 // moves the way a warped grid does.
 vec2 flow(vec2 p, float t) {
     vec2 q;
-    q.x = vnoise(p * 3.1 + vec2(t * 0.055, -t * 0.031));
-    q.y = vnoise(p * 3.1 + vec2(5.2, 1.3) + vec2(-t * 0.043, t * 0.062));
+    q.x = vnoise(p * 3.1 + vec2(t * 0.55, -t * 0.31));
+    q.y = vnoise(p * 3.1 + vec2(5.2, 1.3) + vec2(-t * 0.43, t * 0.62));
     return (q - 0.5) * 0.30;
 }
 
@@ -78,7 +84,10 @@ vec4 layer(vec2 ndc, float scale, float angle, float scrim, float t) {
 
     vec2 uv = p * 0.5 + 0.5;
     uv += flow(uv, t);
-    vec3 c = texture(uArtwork, clamp(uv, 0.0, 1.0)).rgb;
+    // A track change dissolves on the surface, not just on the artwork.
+    vec3 c = mix(texture(uArtworkPrev, clamp(uv, 0.0, 1.0)).rgb,
+                 texture(uArtwork, clamp(uv, 0.0, 1.0)).rgb,
+                 uMix);
 
     // amlbg's rotate pass, unchanged: scrim, contrast, saturation about luma.
     c = mix(c, vec3(0.0), scrim);

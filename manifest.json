@@ -16,7 +16,7 @@
   },
   "barWidget": {
     "displayName": "Hush",
-    "description": "Cover-coloured now playing: a scrolling title in the bar, a cover you click to pause, wheel to skip.",
+    "description": "Cover-coloured now playing: a scrolling title in the bar, a cover you click to pause, a middle click to skip.",
     "category": "Media",
     "allowMultiple": false,
     "aliases": [

@@ -54,7 +54,19 @@ BarWidget {
 
   readonly property string title: player && player.trackTitle ? player.trackTitle : heldTitle
   readonly property string artist: player && player.trackArtist ? player.trackArtist : heldArtist
-  readonly property string artUrl: player && player.trackArtUrl ? player.trackArtUrl : heldArt
+  // Anything but an image the engine can open is treated as no art: a stale
+  // http URL from a player that has since exited would otherwise be fetched
+  // by the bar.
+  readonly property string artUrl: {
+    var url = player && player.trackArtUrl ? String(player.trackArtUrl) : ""
+    if (url === "") return heldArt
+    return acceptableArt(url) ? url : ""
+  }
+
+  function acceptableArt(url) {
+    return url.indexOf("file://") === 0 || url.indexOf("image://") === 0
+      || url.indexOf("http://") === 0 || url.indexOf("https://") === 0
+  }
 
   readonly property bool hasMedia: title !== "" || artist !== ""
 
@@ -114,7 +126,20 @@ BarWidget {
     return Qt.rgba(c.r / 255, c.g / 255, c.b / 255, 1)
   }
 
-  property real maxLabelWidth: Style.space(180)
+  property real maxLabelWidth: Style.space(Number(setting("maxLabelWidth", 180)))
+
+  // A player that quits leaves its last track behind. Held metadata is for
+  // covering a skip's gap, not for keeping a dead player's chip on the bar.
+  Timer {
+    id: releaseHeld
+    interval: 4000
+    running: root.player === null && (root.heldTitle !== "" || root.heldArtist !== "" || root.heldArt !== "")
+    onTriggered: {
+      root.heldTitle = ""
+      root.heldArtist = ""
+      root.heldArt = ""
+    }
+  }
 
   // ------------------------------------------------------------------- chip
   // The panel hangs off the chip, so the chip has to outlive a pause.
@@ -241,6 +266,11 @@ BarWidget {
     if ("anchorItem" in target) target.anchorItem = chip
     if ("hostWidget" in target) target.hostWidget = root
   }
+
+  // The panel is built once and injected with the bar; a bar rebuild (a
+  // theme switch, a page of settings) hands it a new one.
+  onBarChanged: Qt.callLater(injectPanel)
+  onSettingsChanged: Qt.callLater(injectPanel)
 
   Loader {
     id: panelLoader

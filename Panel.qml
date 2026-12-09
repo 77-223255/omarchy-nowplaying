@@ -8,9 +8,9 @@ import "Hush.js" as Hush
 // The panel: the cover the colour comes from, the two names under it, and the
 // cover's own colour drifting behind both.
 //
-// Nothing here is a control. The cover is the play/pause button, the wheel is
-// the transport, and the background says which of the two states the track is
-// in — so the panel is a picture of what is playing rather than a remote.
+// Nothing here is a control. The cover is the play/pause button, a middle
+// click skips, and the background says which of the two states the track is in
+// — so the panel is a picture of what is playing rather than a remote.
 Panel {
   id: root
   moduleName: "shienze.media"
@@ -83,6 +83,14 @@ Panel {
       flowing: root.playing
       radius: Math.max(2, Style.cornerRadius - card.frame)
       z: -1
+    }
+
+    // Middle-click anywhere on the panel skips; left stays with the cover, so
+    // the two verbs never fight over the same hit area.
+    MouseArea {
+      anchors.fill: parent
+      acceptedButtons: Qt.MiddleButton
+      onClicked: root.act("next")
     }
 
     Column {
@@ -226,12 +234,9 @@ Panel {
           MouseArea {
             id: press
             anchors.fill: parent
-            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            acceptedButtons: Qt.LeftButton
             cursorShape: Qt.PointingHandCursor
-            onClicked: function(mouse) {
-              if (mouse.button === Qt.MiddleButton) root.act("next")
-              else root.act("playPause")
-            }
+            onClicked: root.act("playPause")
           }
         }
       }
