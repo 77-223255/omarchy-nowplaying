@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "shienze.media",
+  "name": "Hush",
+  "version": "1.0.0",
+  "author": "shienze",
+  "description": "Now playing in the Omarchy bar, tinted by the album cover: the label and its play glyph take the sleeve's colour, and the panel is a cover you click to pause, over a backdrop that moves with the music and stops when it does.",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Hush",
+    "description": "Cover-coloured now playing: a scrolling title in the bar, a cover you click to pause, wheel to skip.",
+    "category": "Media",
+    "allowMultiple": false,
+    "aliases": [
+      "hush",
+      "media",
+      "now-playing",
+      "music"
+    ],
+    "defaultSection": "center",
+    "defaults": {
+      "maxLabelWidth": 180
+    },
+    "schema": [
+      {
+        "key": "maxLabelWidth",
+        "type": "number",
+        "label": "Bar label width",
+        "defaultValue": 180
+      }
+    ]
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.media"
+  },
+  "license": "AGPL-3.0-only"
+}
