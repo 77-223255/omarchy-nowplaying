@@ -28,10 +28,12 @@ Panel {
   readonly property color accent: hostWidget ? hostWidget.accentColor : Commons.Color.accent
   readonly property real chroma: hostWidget ? hostWidget.accentChroma : 0.4
 
-  // The sleeve is shown at its native 128 px instead of being blown up to
-  // the old 175. The words keep their size and sit beside it, so only the
-  // card gets smaller: a horizontal record, not a shrunken vertical one.
-  readonly property int coverSize: Style.space(128)
+  // One source pixel of the sleeve is one device pixel. Style.space() would
+  // scale the cover with the theme's spacing, which is what made a 128 px
+  // MPRIS sleeve blurry on a scaled display; the cover is the one size that
+  // must not scale. The words keep their size beside it.
+  readonly property real screenScale: card && card.screen ? card.screen.devicePixelRatio : 1
+  readonly property int coverSize: Math.max(48, Math.round(128 / screenScale))
   readonly property int textWidth: Style.space(195)
   readonly property int rowSpacing: Style.space(14)
   readonly property int rowWidth: coverSize + rowSpacing + textWidth
@@ -52,15 +54,6 @@ Panel {
   // words are the same colour the bar label and the progress bars use.
   readonly property color titleColor: liveAccent
   readonly property color subColor: liveAccent
-
-  // The accent is a mid-light colour by construction, so a thin dark edge is
-  // what keeps it legible over a bright sleeve; a genuinely dark accent gets
-  // the light edge instead.
-  readonly property color inkOutline: {
-    var rgb = Hush.hexToRgb(liveAccent.toString())
-    var a = Hush.rgbToHsl(rgb.r, rgb.g, rgb.b)
-    return a.l > 0.45 ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(1, 1, 1, 0.30)
-  }
   readonly property color emptyFill: hostWidget && hostWidget.bar
     ? Style.normalFillFor(hostWidget.bar.foreground, Commons.Color.accent)
     : Style.normalFillFor(Commons.Color.foreground, Commons.Color.accent)
@@ -183,8 +176,8 @@ Panel {
               asynchronous: true
               cache: false
               smooth: true
-              sourceSize.width: Math.max(64, Math.round(coverFrame.width * 2))
-              sourceSize.height: Math.max(64, Math.round(coverFrame.width * 2))
+              sourceSize.width: Math.max(64, Math.round(coverFrame.width * root.screenScale))
+              sourceSize.height: Math.max(64, Math.round(coverFrame.width * root.screenScale))
               opacity: artStack.showA && status === Image.Ready ? 1 : 0
               Behavior on opacity {
                 NumberAnimation { duration: Style.duration(320); easing.type: Easing.OutCubic }
@@ -199,8 +192,8 @@ Panel {
               asynchronous: true
               cache: false
               smooth: true
-              sourceSize.width: Math.max(64, Math.round(coverFrame.width * 2))
-              sourceSize.height: Math.max(64, Math.round(coverFrame.width * 2))
+              sourceSize.width: Math.max(64, Math.round(coverFrame.width * root.screenScale))
+              sourceSize.height: Math.max(64, Math.round(coverFrame.width * root.screenScale))
               opacity: !artStack.showA && status === Image.Ready ? 1 : 0
               Behavior on opacity {
                 NumberAnimation { duration: Style.duration(320); easing.type: Easing.OutCubic }
@@ -267,8 +260,6 @@ Panel {
           width: parent.width
           text: root.title
           color: root.titleColor
-          style: Text.Outline
-          styleColor: root.inkOutline
           font.family: Style.font.family
           font.pixelSize: Style.font.title + Style.space(4)
           font.weight: Font.DemiBold
@@ -291,8 +282,6 @@ Panel {
           width: parent.width
           text: root.artist
           color: root.subColor
-          style: Text.Outline
-          styleColor: root.inkOutline
           font.family: Style.font.family
           font.pixelSize: Style.font.subtitle
           font.weight: Font.Normal

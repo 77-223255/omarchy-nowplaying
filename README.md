@@ -41,10 +41,10 @@ No wheel, no transport buttons, no progress bar: two verbs and a picture.
 
 ## The surface
 
-The sleeve is drawn at its native 128 px and the card shrinks around it; the
-words keep their size beside it, so the panel gets smaller without the type
-turning into a caption. A 512 px sleeve from a native player is still drawn
-at 128 px.
+The sleeve is drawn at one source pixel per device pixel, so a 128 px MPRIS
+sleeve is not upscaled on a scaled display; the card shrinks around it while
+the words keep their size beside it, and the panel gets smaller without the
+type turning into a caption. A larger sleeve is still capped at 128 device px.
 
 The panel's background is the artwork itself, warped and layered until it is
 light rather than a picture. The pipeline is [amlbg](https://github.com/nurislamaibekuly/amlbg)'s,
@@ -81,9 +81,8 @@ the blur and mesh above are approximations rather than the exact passes.
 `.frag`.)
 
 The panel's words use the sleeve's extracted accent itself — the same accent
-hush's progress bars use and the bar label is tinted from — with a thin edge
-chosen from the accent's lightness so a mid-light accent still reads over the
-moving sleeve.
+hush's progress bars use and the bar label is tinted from — as a solid fill,
+with no outline or second colour.
 
 ## Differences from the built-in media widget
 
