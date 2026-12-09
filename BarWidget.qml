@@ -93,7 +93,10 @@ BarWidget {
   HushPalette {
     id: palette
     source: root.artUrl
-    fallback: root.bar ? root.bar.barForeground : Commons.Color.foreground
+    // hush's artworkTrackColor() falls back to the theme accent, not to the
+    // bar's text colour; a monochrome sleeve should pick up the theme, not
+    // turn the label grey.
+    fallback: Commons.Color.accent
   }
 
   readonly property var accentRgb: Hush.hexToRgb(palette.accent.toString())
@@ -103,16 +106,6 @@ BarWidget {
   // Shared with the panel so both are tinted from one reading of one image.
   readonly property color accentColor: palette.accent
   readonly property real accentChroma: palette.coverChroma
-  readonly property real accentLum: palette.coverLum
-
-  readonly property color titleColor: {
-    var c = Hush.lift(accentRgb, 0.55, 0.96)
-    return Qt.rgba(c.r / 255, c.g / 255, c.b / 255, 1)
-  }
-  readonly property color subColor: {
-    var c = Hush.lift(accentRgb, 0.40, 0.78)
-    return Qt.rgba(c.r / 255, c.g / 255, c.b / 255, 1)
-  }
 
   // The bar keeps the theme's lightness and borrows the cover's hue, so the
   // label reads as themed text that changes with the song rather than as paint

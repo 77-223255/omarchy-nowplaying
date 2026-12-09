@@ -228,8 +228,8 @@ Item {
     property real uAspect: height > 0 ? width / height : 1.0
     property real uScrim: root.scrim
     // amlbg's own base saturation (2.4, from j() on the exciting path) times
-    // hush's saturationScale. This is hush's full-screen (landscape) value;
-    // at a portrait aspect amlbg itself would pick 2.0 × 1.9.
+    // hush's saturationScale. The panel is landscape now, so this is the same
+    // value hush's full-screen player uses.
     property real uSaturation: 2.4 * 1.9
     property real uWhiteScrim: 0.1
     property real uBrightness: 1.02

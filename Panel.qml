@@ -5,7 +5,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "Hush.js" as Hush
 
-// The panel: the cover the colour comes from, the two names under it, and the
+// The panel: the cover the colour comes from, the two names beside it, and the
 // cover's own colour drifting behind both.
 //
 // Nothing here is a control. The cover is the play/pause button, a middle
@@ -27,8 +27,14 @@ Panel {
   readonly property bool playing: hostWidget ? hostWidget.playing === true : false
   readonly property color accent: hostWidget ? hostWidget.accentColor : Commons.Color.accent
   readonly property real chroma: hostWidget ? hostWidget.accentChroma : 0.4
-  readonly property real coverLum: hostWidget && typeof hostWidget.accentLum === "number"
-    ? hostWidget.accentLum : 0.5
+
+  // The sleeve is shown at its native 128 px instead of being blown up to
+  // the old 175. The words keep their size and sit beside it, so only the
+  // card gets smaller: a horizontal record, not a shrunken vertical one.
+  readonly property int coverSize: Style.space(128)
+  readonly property int textWidth: Style.space(195)
+  readonly property int rowSpacing: Style.space(14)
+  readonly property int rowWidth: coverSize + rowSpacing + textWidth
 
   // One ease for the whole panel: the artwork, the words and the surface all
   // travel to the next track's colour together instead of the text snapping
@@ -42,13 +48,18 @@ Panel {
     NumberAnimation { duration: Style.duration(560); easing.type: Easing.OutCubic }
   }
 
-  readonly property color titleColor: {
-    var c = Hush.panelInk(Hush.hexToRgb(liveAccent.toString()), coverLum, "title")
-    return Qt.rgba(c.r / 255, c.g / 255, c.b / 255, 1)
-  }
-  readonly property color subColor: {
-    var c = Hush.panelInk(Hush.hexToRgb(liveAccent.toString()), coverLum, "sub")
-    return Qt.rgba(c.r / 255, c.g / 255, c.b / 255, 1)
+  // hush's accent, exactly as artworkTrackColor() returns it: the panel's
+  // words are the same colour the bar label and the progress bars use.
+  readonly property color titleColor: liveAccent
+  readonly property color subColor: liveAccent
+
+  // The accent is a mid-light colour by construction, so a thin dark edge is
+  // what keeps it legible over a bright sleeve; a genuinely dark accent gets
+  // the light edge instead.
+  readonly property color inkOutline: {
+    var rgb = Hush.hexToRgb(liveAccent.toString())
+    var a = Hush.rgbToHsl(rgb.r, rgb.g, rgb.b)
+    return a.l > 0.45 ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(1, 1, 1, 0.30)
   }
   readonly property color emptyFill: hostWidget && hostWidget.bar
     ? Style.normalFillFor(hostWidget.bar.foreground, Commons.Color.accent)
@@ -59,18 +70,15 @@ Panel {
     return false
   }
 
-  // The cover sits inside the card rather than filling it: a sleeve on a
-  // surface, not the surface itself.
-  readonly property real coverSize: Math.round(column.width * 0.74)
-
   KeyboardPanel {
     id: card
     anchorItem: root.anchorItem
     owner: root.hostWidget || root
     bar: root.bar
     open: root.opened
-    contentWidth: card.fittedContentWidth(Style.space(236))
-    contentHeight: card.fittedContentHeight(column.implicitHeight)
+    contentWidth: card.fittedContentWidth(rowWidth + 2 * card.padding
+      + Border.left(card.borderSpec) + Border.right(card.borderSpec))
+    contentHeight: card.fittedContentHeight(root.coverSize)
 
     // The cover is drawn inside the card's border, so the theme still frames
     // the panel; the backdrop stops at the frame and never covers it.
@@ -97,21 +105,19 @@ Panel {
       onClicked: root.act("next")
     }
 
-    Column {
-      id: column
+    Row {
+      id: row
       anchors.fill: parent
-      spacing: Style.space(10)
+      spacing: root.rowSpacing
 
       // ------------------------------------------------------------ cover
       Item {
-        width: parent.width
+        width: root.coverSize
         height: root.coverSize
 
         Item {
           id: coverFrame
-          width: root.coverSize
-          height: width
-          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.fill: parent
 
           // Stopped, the cover steps back: one ring smaller and a shade
           // quieter. That and the frozen backdrop are the whole play/pause
@@ -246,57 +252,62 @@ Panel {
       }
 
       // ------------------------------------------------------------- names
-      // Title, then the artist under it: the name of the thing reads before
-      // the name of who made it, and the two weights say so. Both rise into
-      // place on a change, so a skip reads as a skip.
-      Text {
-        id: titleText
-        textFormat: Text.PlainText
-        width: parent.width
-        text: root.title
-        color: root.titleColor
-        style: Text.Outline
-        styleColor: root.coverLum > 0.40 ? Qt.rgba(1, 1, 1, 0.20)
-                                         : Qt.rgba(0, 0, 0, 0.28)
-        font.family: Style.font.family
-        font.pixelSize: Style.font.title + Style.space(4)
-        font.weight: Font.DemiBold
-        horizontalAlignment: Text.AlignHCenter
-        // Long titles take a second line rather than trail off: the name of
-        // the thing is why the panel is open.
-        elide: Text.ElideRight
-        wrapMode: Text.Wrap
-        maximumLineCount: 2
+      // Two lines beside the sleeve: the title first, the artist under it.
+      // The name of the thing reads before the name of who made it, and the
+      // two weights say so. Both rise into place on a change.
+      Column {
+        id: names
+        width: Math.max(0, row.width - root.coverSize - row.spacing)
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.space(6)
 
-        property real rise: 0
-        transform: Translate { y: titleText.rise }
+        Text {
+          id: titleText
+          textFormat: Text.PlainText
+          width: parent.width
+          text: root.title
+          color: root.titleColor
+          style: Text.Outline
+          styleColor: root.inkOutline
+          font.family: Style.font.family
+          font.pixelSize: Style.font.title + Style.space(4)
+          font.weight: Font.DemiBold
+          horizontalAlignment: Text.AlignLeft
+          // One line beside the sleeve, elided if the title is long; the
+          // artist gets the second line.
+          elide: Text.ElideRight
+          wrapMode: Text.NoWrap
+          maximumLineCount: 1
 
-        onTextChanged: titleIn.restart()
-      }
+          property real rise: 0
+          transform: Translate { y: titleText.rise }
 
-      Text {
-        id: artistText
-        textFormat: Text.PlainText
-        width: parent.width
-        text: root.artist
-        color: root.subColor
-        style: Text.Outline
-        styleColor: root.coverLum > 0.40 ? Qt.rgba(1, 1, 1, 0.20)
-                                         : Qt.rgba(0, 0, 0, 0.28)
-        font.family: Style.font.family
-        font.pixelSize: Style.font.subtitle
-        font.weight: Font.Normal
-        font.letterSpacing: 0.3
-        horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
-        wrapMode: Text.NoWrap
-        maximumLineCount: 1
-        visible: text !== ""
+          onTextChanged: titleIn.restart()
+        }
 
-        property real rise: 0
-        transform: Translate { y: artistText.rise }
+        Text {
+          id: artistText
+          textFormat: Text.PlainText
+          width: parent.width
+          text: root.artist
+          color: root.subColor
+          style: Text.Outline
+          styleColor: root.inkOutline
+          font.family: Style.font.family
+          font.pixelSize: Style.font.subtitle
+          font.weight: Font.Normal
+          font.letterSpacing: 0.3
+          horizontalAlignment: Text.AlignLeft
+          elide: Text.ElideRight
+          wrapMode: Text.NoWrap
+          maximumLineCount: 1
+          visible: text !== ""
 
-        onTextChanged: artistIn.restart()
+          property real rise: 0
+          transform: Translate { y: artistText.rise }
+
+          onTextChanged: artistIn.restart()
+        }
       }
     }
   }

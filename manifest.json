@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "shienze.media",
   "name": "Hush",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "shienze",
-  "description": "Now playing in the Omarchy bar, tinted by the album cover: the label, its play glyph and the panel's words take the sleeve's colour, and the panel is a cover you click to pause, over a backdrop that moves with the music and stops when it does.",
+  "description": "Now playing in the Omarchy bar, tinted by the album cover: the label, its play glyph and the panel's words take the sleeve's colour, and the panel is a horizontal sleeve you click to pause, over a backdrop that moves with the music and stops when it does.",
   "kinds": [
     "service",
     "bar-widget"

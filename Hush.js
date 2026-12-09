@@ -162,22 +162,3 @@ function textTint(foreground, accent, strength) {
   var tinted = hslToRgb(a.h, clamp(a.s * 1.1, 0, 0.9), l)
   return mix(foreground, tinted, strength)
 }
-
-// Panel text: the cover's hue, lifted to a lightness the scrim can carry.
-function lift(accent, saturation, lightness) {
-  var a = rgbToHsl(accent.r, accent.g, accent.b)
-  return hslToRgb(a.h, clamp(a.s * saturation, 0, 1), lightness)
-}
-
-// Panel text: the sleeve's hue, carried at a lightness the surface can read.
-// A bright sleeve gets a dark ink and a dark one gets a light ink; the hue is
-// the cover's, not the theme's off-white, so the words change with the record.
-// `role` is "title" or "sub"; the sub line is a touch less saturated and sits
-// closer to the surface so it reads as a second voice, not a second headline.
-function panelInk(accent, coverLum, role) {
-  var a = rgbToHsl(accent.r, accent.g, accent.b)
-  var dark = coverLum > 0.40
-  if (role === "title")
-    return hslToRgb(a.h, clamp(a.s * 0.95, 0, 0.95), dark ? 0.15 : 0.86)
-  return hslToRgb(a.h, clamp(a.s * 0.70, 0, 0.9), dark ? 0.17 : 0.70)
-}

@@ -159,6 +159,12 @@ void main() {
     // the quad edges move with the surface, the way amlbg's mesh moves them.
     vec2 warped = ndc + flow(ndc * 0.5 + 0.5, uTime) * 2.0;
 
+    // amlbg's S0: the layer matrices live in a square whose unit is half the
+    // larger viewport dimension. Divide the warped screen point by that
+    // dimension so a 0.7 square stays a square and the 1.4 outer layer still
+    // covers a landscape card.
+    vec2 q = warped / max(uAspect, 1.0);
+
     float a0Angle = TAU * uTime / 120.0;
     float a1Angle = TAU * uTime / 70.0;
     float a2Angle = TAU * uTime / 90.0;
@@ -168,11 +174,11 @@ void main() {
     // smallest turn of the sleeve. The translations orbit with the layer
     // (R·T·S); layer 2 inherits its parent's 120 s rotation but not its
     // translation.
-    vec4 a0 = layer(warped, 1.40, a0Angle, a0Angle,
+    vec4 a0 = layer(q, 1.40, a0Angle, a0Angle,
                     vec2(0.0), uScrim, true);
-    vec4 a1 = layer(warped, 0.70, a1Angle, a1Angle,
+    vec4 a1 = layer(q, 0.70, a1Angle, a1Angle,
                     vec2(-0.25, 0.15) * uShift, uScrim + 0.0075, false);
-    vec4 a2 = layer(warped, 0.70, a2Angle + a0Angle, a2Angle,
+    vec4 a2 = layer(q, 0.70, a2Angle + a0Angle, a2Angle,
                     vec2(0.70, 0.70) * uShift, uScrim + 0.015, false);
 
     vec3 c = a0.rgb;

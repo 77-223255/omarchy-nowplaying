@@ -5,8 +5,9 @@ Now playing for the Omarchy bar, with a panel that is a sleeve you click.
 <img src="assets/bar.png" width="460" alt="The bar label tinted by the album cover">
 
 The label, its play glyph, and the panel's title and artist take the album's
-colour. Left click plays and pauses, right click opens the panel, a middle
-click skips.
+colour. The panel is a horizontal record: the sleeve on the left, the title
+and artist on the right. Left click plays and pauses, right click opens the
+panel, a middle click skips.
 
 | playing | paused |
 | :---: | :---: |
@@ -40,6 +41,11 @@ No wheel, no transport buttons, no progress bar: two verbs and a picture.
 
 ## The surface
 
+The sleeve is drawn at its native 128 px and the card shrinks around it; the
+words keep their size beside it, so the panel gets smaller without the type
+turning into a caption. A 512 px sleeve from a native player is still drawn
+at 128 px.
+
 The panel's background is the artwork itself, warped and layered until it is
 light rather than a picture. The pipeline is [amlbg](https://github.com/nurislamaibekuly/amlbg)'s,
 by nurislamaibekuly — the engine behind hush's NetEase skin:
@@ -59,9 +65,8 @@ mesh. A Qt Quick `ShaderEffect` gets one fragment pass and no vertex arrays,
 so the blur is stood in for by an 8×8 reduction of the sleeve plus the soft
 edge on each inner quad, and the mesh by two fixed noise fields blended on
 amlbg's 22 s clock and applied to the screen point before the quads are
-sampled. The panel is portrait while hush's full-screen player is landscape,
-so the port deliberately keeps hush's full-screen saturation (4.56) rather
-than the 3.8 amlbg would pick at this aspect; the blur is sized for the panel,
+sampled. The card is landscape like hush's full-screen player, so the port
+keeps hush's full-screen saturation (4.56); the blur is sized for the card,
 not for a 1440p screen. The pinch's 25 % opening zoom is not reproduced, and
 the blur and mesh above are approximations rather than the exact passes.
 
@@ -75,14 +80,14 @@ the blur and mesh above are approximations rather than the exact passes.
 (`qt6-shadertools` provides `qsb`, and the shell loads the `.qsb`, never the
 `.frag`.)
 
-The panel's words use the sleeve's hue at a lightness the surface can carry:
-a bright sleeve gets a dark ink, a dark one a light ink, so the title and
-artist change with the record and stay readable over the moving colour.
+The panel's words use the sleeve's extracted accent itself — the same colour
+as the bar label and hush's progress bars — with a thin dark edge so a
+mid-light accent still reads over the moving sleeve.
 
 ## Differences from the built-in media widget
 
 - Colour from the cover, on the bar and in the panel, eased together.
-- Cover-centred panel, no transport row.
+- Horizontal sleeve panel: cover left, title and artist right; no transport row.
 - Reads MPRIS directly; `Service.qml` still owns the service the media keys
   and the OSD use, so those keep working.
 
