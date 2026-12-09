@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -34,9 +33,7 @@ Panel {
   // must not scale. The words keep their size beside it.
   readonly property real screenScale: card && card.screen ? card.screen.devicePixelRatio : 1
   readonly property int coverSize: Math.max(48, Math.round(128 / screenScale))
-  readonly property int textWidth: Style.space(195)
-  readonly property int rowSpacing: Style.space(14)
-  readonly property int rowWidth: coverSize + rowSpacing + textWidth
+  readonly property int rowSpacing: Style.space(12)
 
   // One ease for the whole panel: the artwork, the words and the surface all
   // travel to the next track's colour together instead of the text snapping
@@ -69,7 +66,9 @@ Panel {
     owner: root.hostWidget || root
     bar: root.bar
     open: root.opened
-    contentWidth: card.fittedContentWidth(rowWidth + 2 * card.padding
+    // The card follows the words: its width is the cover plus the longest
+    // of the title and artist, so neither line is ever elided.
+    contentWidth: card.fittedContentWidth(row.implicitWidth + 2 * card.padding
       + Border.left(card.borderSpec) + Border.right(card.borderSpec))
     contentHeight: card.fittedContentHeight(root.coverSize)
 
@@ -100,7 +99,10 @@ Panel {
 
     Row {
       id: row
-      anchors.fill: parent
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      width: implicitWidth
+      height: root.coverSize
       spacing: root.rowSpacing
 
       // ------------------------------------------------------------ cover
@@ -136,33 +138,11 @@ Panel {
             NumberAnimation { duration: Style.duration(260) }
           }
 
-          // The sleeve's corners have to be cut, not drawn over: `clip` is
-          // rectangular, so the artwork is masked with a rounded rectangle
-          // instead. Rounded whatever the theme's corners are — a square
-          // sleeve under a square theme reads as a screenshot, not artwork.
-          readonly property real artRadius: Math.max(Style.space(14),
-            Style.cornerRadius - card.frame + Style.space(6))
-
+          // The sleeve is square: no mask, no radius. The card's own frame is
+          // the only rounding around it.
           Item {
             id: artClip
             anchors.fill: parent
-
-            layer.enabled: true
-            layer.effect: MultiEffect {
-              maskEnabled: true
-              maskSource: artMask
-              maskThresholdMin: 0.5
-              maskSpreadAtMin: 0.08
-            }
-
-            Rectangle {
-              id: artMask
-              anchors.fill: parent
-              radius: coverFrame.artRadius
-              color: "black"
-              visible: false
-              layer.enabled: true
-            }
 
             Rectangle {
               anchors.fill: parent
@@ -250,23 +230,22 @@ Panel {
       // two weights say so. Both rise into place on a change.
       Column {
         id: names
-        width: Math.max(0, row.width - root.coverSize - row.spacing)
+        width: implicitWidth
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(6)
+        spacing: Style.space(5)
 
         Text {
           id: titleText
           textFormat: Text.PlainText
-          width: parent.width
+          width: implicitWidth
           text: root.title
           color: root.titleColor
           font.family: Style.font.family
-          font.pixelSize: Style.font.title + Style.space(4)
+          font.pixelSize: Style.font.title + Style.space(1)
           font.weight: Font.DemiBold
           horizontalAlignment: Text.AlignLeft
-          // One line beside the sleeve, elided if the title is long; the
+          // One line beside the sleeve, as wide as the title needs; the
           // artist gets the second line.
-          elide: Text.ElideRight
           wrapMode: Text.NoWrap
           maximumLineCount: 1
 
@@ -279,15 +258,14 @@ Panel {
         Text {
           id: artistText
           textFormat: Text.PlainText
-          width: parent.width
+          width: implicitWidth
           text: root.artist
           color: root.subColor
           font.family: Style.font.family
-          font.pixelSize: Style.font.subtitle
+          font.pixelSize: Style.font.subtitle - Style.space(1)
           font.weight: Font.Normal
           font.letterSpacing: 0.3
           horizontalAlignment: Text.AlignLeft
-          elide: Text.ElideRight
           wrapMode: Text.NoWrap
           maximumLineCount: 1
           visible: text !== ""

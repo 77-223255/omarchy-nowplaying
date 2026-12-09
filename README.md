@@ -41,9 +41,10 @@ No wheel, no transport buttons, no progress bar: two verbs and a picture.
 
 ## The surface
 
-The sleeve is drawn at one source pixel per device pixel, so a 128 px MPRIS
-sleeve is not upscaled on a scaled display; the card shrinks around it while
-the words keep their size beside it, and the panel gets smaller without the
+The sleeve is square and drawn at one source pixel per device pixel, so a
+128 px MPRIS sleeve is not upscaled on a scaled display. The card is as wide
+as the longer of the title and artist, so neither line is elided; the words
+keep their size beside the sleeve, and the panel gets smaller without the
 type turning into a caption. A larger sleeve is still capped at 128 device px.
 
 The panel's background is the artwork itself, warped and layered until it is
