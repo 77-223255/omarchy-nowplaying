@@ -7,12 +7,6 @@ Now playing for the [Omarchy](https://omarchy.org) bar: a sleeve you click.
 ![Omarchy](https://img.shields.io/badge/Omarchy-plugin-6b4fbb)
 ![Qt Quick](https://img.shields.io/badge/Qt_Quick-6-41cd52)
 
-<img src="assets/bar.png" width="460" alt="The bar label tinted by the album cover">
-
-| playing | paused |
-| :---: | :---: |
-| <img src="assets/panel-playing.png" width="300" alt="The panel while playing"> | <img src="assets/panel-paused.png" width="300" alt="The panel while paused"> |
-
 ## Install
 
 ```bash
