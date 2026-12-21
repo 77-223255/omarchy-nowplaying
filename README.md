@@ -16,8 +16,6 @@ omarchy-restart-shell
 
 Left: play/pause · Right: panel · Middle: next track.
 
-Panel open: ← previous · → next · ↓ pause/resume · Esc close.
-
 ## License
 
 AGPL-3.0-only. The shader is a derivative of

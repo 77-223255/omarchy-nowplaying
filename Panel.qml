@@ -63,7 +63,6 @@ Panel {
   KeyboardPanel {
     id: card
     anchorItem: root.anchorItem
-    focusTarget: keyCatcher
     owner: root.hostWidget || root
     bar: root.bar
     open: root.opened
@@ -96,18 +95,6 @@ Panel {
       anchors.fill: parent
       acceptedButtons: Qt.MiddleButton
       onClicked: root.act("next")
-    }
-
-    PanelKeyCatcher {
-      id: keyCatcher
-      anchors.fill: parent
-      onMoveRequested: function(dx, dy) {
-        if (dx > 0) root.act("next")
-        else if (dx < 0) root.act("previous")
-        else if (dy > 0) root.act("playPause")
-      }
-      onCloseRequested: root.close()
-      onTabRequested: function(direction) { root.switchPanel(direction) }
     }
 
     Row {
