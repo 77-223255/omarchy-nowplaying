@@ -10,7 +10,7 @@ Now playing for the [Omarchy](https://omarchy.org) bar: a sleeve you click.
 ## Install
 
 ```bash
-omarchy plugin add https://github.com/77-223255/hush-media.git --enable --section center --yes
+omarchy plugin add https://github.com/77-223255/omarchy-nowplaying.git --enable --section center --yes
 omarchy-restart-shell
 ```
 
