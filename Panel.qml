@@ -2,7 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "Hush.js" as Hush
+import "NowPlaying.js" as NowPlaying
 
 // The panel: the cover the colour comes from, the two names beside it, and the
 // cover's own colour drifting behind both.
@@ -47,7 +47,7 @@ Panel {
     NumberAnimation { duration: Style.duration(560); easing.type: Easing.OutCubic }
   }
 
-  // hush's accent, exactly as artworkTrackColor() returns it: the panel's
+  // NowPlaying's accent, exactly as artworkTrackColor() returns it: the panel's
   // words are the same colour the bar label and the progress bars use.
   readonly property color titleColor: liveAccent
   readonly property color subColor: liveAccent
@@ -63,6 +63,7 @@ Panel {
   KeyboardPanel {
     id: card
     anchorItem: root.anchorItem
+    focusTarget: keyCatcher
     owner: root.hostWidget || root
     bar: root.bar
     open: root.opened
@@ -95,6 +96,18 @@ Panel {
       anchors.fill: parent
       acceptedButtons: Qt.MiddleButton
       onClicked: root.act("next")
+    }
+
+    PanelKeyCatcher {
+      id: keyCatcher
+      anchors.fill: parent
+      onMoveRequested: function(dx, dy) {
+        if (dx > 0) root.act("next")
+        else if (dx < 0) root.act("previous")
+        else if (dy > 0) root.act("playPause")
+      }
+      onCloseRequested: root.close()
+      onTabRequested: function(direction) { root.switchPanel(direction) }
     }
 
     Row {

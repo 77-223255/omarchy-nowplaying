@@ -5,9 +5,9 @@ import Quickshell.Services.Mpris
 import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
-import "Hush.js" as Hush
+import "NowPlaying.js" as NowPlaying
 
-// Hush — now playing for the Omarchy bar, with a panel tinted by the cover.
+// NowPlaying — now playing for the Omarchy bar, with a panel tinted by the cover.
 //
 // A clone of omarchy.media: Service.qml still owns the MPRIS service the media
 // keys and the OSD talk to, so those keep working. This file is only what you
@@ -92,17 +92,17 @@ BarWidget {
   }
 
   // ----------------------------------------------------------------- colour
-  HushPalette {
+  NowPlayingPalette {
     id: palette
     source: root.artUrl
-    // hush's artworkTrackColor() falls back to the theme accent, not to the
+    // NowPlaying's artworkTrackColor() falls back to the theme accent, not to the
     // bar's text colour; a monochrome sleeve should pick up the theme, not
     // turn the label grey.
     fallback: Commons.Color.accent
   }
 
-  readonly property var accentRgb: Hush.hexToRgb(palette.accent.toString())
-  readonly property var foregroundRgb: Hush.hexToRgb(
+  readonly property var accentRgb: NowPlaying.hexToRgb(palette.accent.toString())
+  readonly property var foregroundRgb: NowPlaying.hexToRgb(
     root.bar ? root.bar.barForeground.toString() : "#ffffff")
 
   // Shared with the panel so both are tinted from one reading of one image.
@@ -114,11 +114,11 @@ BarWidget {
   // laid over the bar. A paused track is tinted less: it is not the thing
   // making sound anymore.
   readonly property color labelColor: {
-    var c = Hush.textTint(foregroundRgb, accentRgb, root.playing ? 0.78 : 0.5)
+    var c = NowPlaying.textTint(foregroundRgb, accentRgb, root.playing ? 0.78 : 0.5)
     return Qt.rgba(c.r / 255, c.g / 255, c.b / 255, 1)
   }
   readonly property color glyphColor: {
-    var c = Hush.textTint(foregroundRgb, accentRgb, root.playing ? 0.9 : 0.45)
+    var c = NowPlaying.textTint(foregroundRgb, accentRgb, root.playing ? 0.9 : 0.45)
     return Qt.rgba(c.r / 255, c.g / 255, c.b / 255, 1)
   }
 

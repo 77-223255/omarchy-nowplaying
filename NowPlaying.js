@@ -1,8 +1,8 @@
 .pragma library
 
-// Hush — colour maths.
+// NowPlaying — colour maths.
 //
-// `trackRgb` is the sampler from the Hush NetEase skin: every pixel of a
+// `trackRgb` is the sampler from the NowPlaying NetEase skin: every pixel of a
 // 24×24 reduction of the cover votes for a hue, weighted by how saturated
 // and how far from white or black it is, and the votes are averaged on a
 // circle so a red-and-cyan cover does not average to grey.

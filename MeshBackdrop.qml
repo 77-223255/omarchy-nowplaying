@@ -23,11 +23,11 @@ Item {
   property real shift: 1.0
   property real warp: 1.0
 
-  // hush's full-screen tuning: the busier the cover, the heavier the scrim
+  // NowPlaying's full-screen tuning: the busier the cover, the heavier the scrim
   // over it (blackScrim = clamp(0.28 + chroma·0.36, 0.28, 0.62)).
   readonly property real scrim: Math.max(0.28, Math.min(0.62, 0.28 + chroma * 0.36))
 
-  // hush advances amlbg's clock by 1.35× real time and renders at 60 fps.
+  // NowPlaying advances amlbg's clock by 1.35× real time and renders at 60 fps.
   // The clock counts up without a loop point, because the drift never repeats
   // and a restart would cut the surface back to where it began.
   readonly property real speed: 1.35
@@ -228,8 +228,8 @@ Item {
     property real uAspect: height > 0 ? width / height : 1.0
     property real uScrim: root.scrim
     // amlbg's own base saturation (2.4, from j() on the exciting path) times
-    // hush's saturationScale. The panel is landscape now, so this is the same
-    // value hush's full-screen player uses.
+    // NowPlaying's saturationScale. The panel is landscape now, so this is the same
+    // value NowPlaying's full-screen player uses.
     property real uSaturation: 2.4 * 1.9
     property real uWhiteScrim: 0.1
     property real uBrightness: 1.02

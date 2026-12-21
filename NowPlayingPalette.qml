@@ -1,5 +1,5 @@
 import QtQuick
-import "Hush.js" as Hush
+import "NowPlaying.js" as NowPlaying
 
 // Samples a cover down to 24×24 and reads the colour out of it.
 //
@@ -85,8 +85,8 @@ Item {
       // An empty canvas means the image is still on its way.
       if (opaque < width * height * 0.5) return
 
-      var accentRgb = Hush.trackRgb(data, Hush.hexToRgb(root.fallback.toString()))
-      var stats = Hush.coverStats(data)
+      var accentRgb = NowPlaying.trackRgb(data, NowPlaying.hexToRgb(root.fallback.toString()))
+      var stats = NowPlaying.coverStats(data)
 
       root.accent = Qt.rgba(accentRgb.r / 255, accentRgb.g / 255, accentRgb.b / 255, 1)
       root.coverLum = stats.lum

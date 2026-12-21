@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "shienze.media",
-  "name": "Hush",
+  "name": "NowPlaying",
   "version": "1.3.0",
   "author": "shienze",
   "description": "Now playing in the Omarchy bar, tinted by the album cover: the label, its play glyph and the panel's words take the sleeve's colour; the bar follows the MPRIS active-source rule and the panel is the one horizontal sleeve it chooses, which you click to pause, over a backdrop that moves with the music and stops when it does.",
@@ -15,12 +15,12 @@
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "Hush",
+    "displayName": "NowPlaying",
     "description": "Cover-coloured now playing: a scrolling title in the bar, a cover you click to pause, a middle click to skip.",
     "category": "Media",
     "allowMultiple": false,
     "aliases": [
-      "hush",
+      "nowplaying",
       "media",
       "now-playing",
       "music"

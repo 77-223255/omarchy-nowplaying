@@ -1,4 +1,4 @@
-# Hush
+# NowPlaying
 
 Now playing for the [Omarchy](https://omarchy.org) bar: a sleeve you click.
 
@@ -15,6 +15,8 @@ omarchy-restart-shell
 ```
 
 Left: play/pause · Right: panel · Middle: next track.
+
+Panel open: ← previous · → next · ↓ pause/resume · Esc close.
 
 ## License
 

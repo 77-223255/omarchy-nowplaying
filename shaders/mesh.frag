@@ -24,7 +24,7 @@
 //                    T(.7,.7)·S(.7) as a child of f0[0] @90s ]
 //              u0 = 0.0075 (scrim per instance), whiteScrim = 0.1,
 //              dither = 1/255, colourGrade on, contrast 1.
-// From hush:   blackScrim = 0.28 + chroma·0.36, saturation = 2.4·1.9,
+// From NowPlaying:   blackScrim = 0.28 + chroma·0.36, saturation = 2.4·1.9,
 //              brightness = 1.02, speed 1.35.
 
 layout(location = 0) in vec2 qt_TexCoord0;
