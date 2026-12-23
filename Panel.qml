@@ -60,11 +60,38 @@ Panel {
     return false
   }
 
+  // KeyboardPanel pins a card to the screen edge for a widget in the bar's
+  // left or right section. This card belongs to its own icon wherever the
+  // widget sits, so the bar the card sees reports no section edge; popout
+  // coordination, geometry and click forwarding still go to the real bar.
+  QtObject {
+    id: panelBar
+
+    property var real: root.bar
+    readonly property string position: real ? real.position : "top"
+    readonly property var layoutConfig: real ? real.layoutConfig : null
+    readonly property var activePopout: real ? real.activePopout : null
+    readonly property real barSize: real ? real.barSize : 0
+    readonly property var clickTargets: real ? real.clickTargets : null
+
+    function barSizeFor(screenName) {
+      return real && typeof real.barSizeFor === "function" ? real.barSizeFor(screenName) : barSize
+    }
+    function popoutAlignOf(owner) { return "" }
+    function requestPopout(owner) { if (real && real.requestPopout) real.requestPopout(owner) }
+    function releasePopout(owner) { if (real && real.releasePopout) real.releasePopout(owner) }
+    function notePopoutCard(card) { if (real && real.notePopoutCard) real.notePopoutCard(card) }
+    function popoutCardFor(owner) { return real && real.popoutCardFor ? real.popoutCardFor(owner) : null }
+    function targetBelongsToWindow(target, win) {
+      return real && real.targetBelongsToWindow ? real.targetBelongsToWindow(target, win) : true
+    }
+  }
+
   KeyboardPanel {
     id: card
     anchorItem: root.anchorItem
     owner: root.hostWidget || root
-    bar: root.bar
+    bar: panelBar
     open: root.opened
     // The card follows the words: its width is the cover plus the longest
     // of the title and artist, so neither line is ever elided.
